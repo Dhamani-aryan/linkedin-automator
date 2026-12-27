@@ -1,84 +1,68 @@
 # LinkedIn Automator
 
-LinkedIn Automator is a local-first outreach workflow lab for designing safer browser-based LinkedIn campaign automation.
+A local app for running small, careful LinkedIn outreach campaigns. It works in your own signed-in Chrome, keeps to limits you set, and stops messaging anyone who replies.
 
-The project focuses on the hard parts of agentic browser automation: persistent sessions, workflow state, message templates, lead intake, safety limits, dry-run execution, and reply-aware follow-up logic. It is built as a real product surface, not a script collection.
+![The workflow editor: a connection request, a wait for acceptance, a message and a reply check](docs/images/workflow.png)
 
-> Platform note: LinkedIn restricts scraping and automation in its terms. This repo is written as a responsible automation prototype with low-volume limits, human review, and account-risk awareness built into the design.
+*Every action gets its own check. Remove the action and its check goes with it, but you cannot keep the action and drop the check.*
 
-## Why I built this
+[Read how it was built](https://aryan-dhamani.vercel.app/projects/linkedin-automator) · [Architecture](docs/ARCHITECTURE.md) · [Security notes](SECURITY.md)
 
-Most outreach automation tools hide the interesting system design behind a black box. I wanted to understand and build the core primitives myself:
+> **Before you use it:** LinkedIn's terms restrict scraping and automation, and using a tool like this can get an account limited. This is a prototype for learning, built around low volume and human review.
 
-- A local Chrome controller that can reuse a real browser profile.
-- A campaign builder that models workflows as stateful actions.
-- Guardrails for connection notes, message limits, delays, working hours, and daily caps.
-- A lead intake pipeline that normalizes LinkedIn and Sales Navigator URLs.
-- A dry-run runner that proves sequencing before live execution.
+## Why I built it
 
-The result is a practical agentic automation playground for learning how browser sessions, UI state, safety constraints, and human approval fit together.
+Most outreach tools are built for volume. I started from the other side: the account belongs to a real person, and losing it costs more than any campaign is worth. So the hard part is not clicking a button. It is knowing whether a message really went out, and never sending it twice.
 
-## What works now
+## What works today
 
-- Company workspace sign-in stored locally.
-- Multiple logical LinkedIn profile records.
-- Managed local Chrome window with persistent profile storage.
-- Campaign workspaces with filters, selection, status, and durable run history.
-- Workflow action builder for connection requests and messages.
-- Automatic wait-for-acceptance and reply-check guard cards.
-- Message template editor with variables, preview, and character limits.
-- Lead intake from single URLs, pasted lists, CSV, TXT, and visible Sales Navigator links.
-- Safety settings for action limits, working days, delays, and cooldowns.
-- Sequential dry-run queue for selected campaigns.
+| Feature | State |
+| --- | --- |
+| Sending messages to existing connections | Live, after you confirm the run |
+| Reply checks that stop later follow-ups | Live |
+| Several LinkedIn profiles, each with its own Chrome data and run history | Live |
+| Pause, resume, stop, and recovery after a restart | Live |
+| Daily limits, working hours, delays and cooldowns | Live |
+| Leads from links, pasted lists, CSV, and visible search pages | Live |
+| Reports and CSV export | Live |
+| Sending connection requests | **Dry run only.** Live sending is blocked in the code |
 
-## Architecture
+## How a run stays safe
+
+- A run uses a frozen copy of the campaign, so later edits cannot change it halfway.
+- Each lead moves through fixed states that are saved to disk.
+- Before sending, it checks the recipient and the exact draft. After sending, it looks for proof.
+- If the result is unclear, it stops and asks for review. It does not try again.
+
+![The safety limits page, with a daily cap and a limit for each kind of action](docs/images/safety-limits.png)
+
+## How it is built
 
 ```text
-React + Vite UI
-  -> Local Node controller at 127.0.0.1
-    -> Launches Chrome from this computer
-    -> Reuses a persistent local Chrome profile
-    -> Exposes browser session and runner endpoints
+React app (campaigns, leads, reports)
+  -> local Node.js controller on 127.0.0.1
+    -> one Chrome window and data folder per profile
+      -> LinkedIn, through the Chrome DevTools Protocol
 ```
 
-The first milestone keeps execution local and transparent. The browser uses the machine's normal network connection, and all campaign state is stored on the user's device.
+TypeScript, React, Vite, Node.js and Vitest. There is no hosted server. Campaigns, run history and browser sessions stay on your computer. The sign-in screen only separates workspaces on that computer and is not real security.
 
-## Product model
+## Run it locally
 
-The core model is intentionally simple:
-
-- A profile owns campaigns.
-- A campaign owns leads, workflow actions, templates, and run history.
-- A workflow action can add automatic guard steps.
-- A runner processes the campaign queue with safety pacing.
-- Replies stop later follow-ups for that lead.
-
-This gives the project a clear upgrade path from one persistent Chrome profile to isolated profiles per account.
-
-## Tech stack
-
-- TypeScript
-- React
-- Vite
-- Node.js
-- Chrome DevTools Protocol
-- Vitest
-
-## Local setup
+You need Node.js and Google Chrome.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open `http://127.0.0.1:5173`. This also starts the local controller.
 
-Use `npm run server` only when running the Chrome controller separately for debugging.
+## Tests
 
-## Project status
+```sh
+npm test
+npm run build
+```
 
-This is an active prototype. The UI, campaign modeling, lead intake, templates, safety controls, and dry-run queue are working. Full live connection-request execution, reply sync, analytics, and multi-profile browser isolation are the next major milestones.
-
-## What this shows
-
-This repo represents the kind of work I enjoy most: turning messy browser workflows into controlled, observable agent systems where automation can assist without removing human judgment.
+The tests cover run states, safety limits, message sending, reply detection, storage and reports. They do not contact LinkedIn. LinkedIn changes its pages often, so expect the live steps to need updates.
